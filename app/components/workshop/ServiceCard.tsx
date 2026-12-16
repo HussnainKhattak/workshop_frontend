@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ServiceItem } from "@/app/data/servicesData";
 import { ShieldCheckIcon, StarIcon, ClockIcon, CheckIcon } from "@/app/components/Icons";
+import { formatPrice } from "@/lib/utils";
 
 interface ServiceCardProps {
   service: ServiceItem;
@@ -14,11 +15,13 @@ interface ServiceCardProps {
 export default function ServiceCard({ service, onBookClick }: ServiceCardProps) {
   const [imgSrc, setImgSrc] = React.useState(service.image || "/images/workshop/gallery-1.jpg");
 
-  const formattedPrice = new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    maximumFractionDigits: 0,
-  }).format(service.startingPrice);
+  React.useEffect(() => {
+    if (service.image) {
+      setImgSrc(service.image);
+    }
+  }, [service.image]);
+
+  const formattedPrice = formatPrice(service.startingPrice);
 
   return (
     <div className="flex flex-col justify-between bg-white rounded-2xl p-4 sm:p-5 md:p-6 border border-slate-200/90 shadow-xs hover:shadow-lg hover:border-blue-300 transition-all group">

@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/app/context/AuthContext';
 import {
   AdminMenuIcon,
   AdminSearchIcon,
@@ -23,9 +25,24 @@ export default function AdminHeader({
 }: AdminHeaderProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const router = useRouter();
 
-  // In the future, notifications can be fetched from the FastAPI backend
   const notifications: { id: string; title: string; message: string; time: string }[] = [];
+
+  const handleSignOut = async () => {
+    setProfileOpen(false);
+    await logout();
+    router.replace('/admin/login');
+  };
+
+  // Derive initials for avatar (e.g. "Administrator" → "AD")
+  const initials = (user?.full_name ?? "Admin")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 bg-white border-b border-slate-200">
@@ -124,11 +141,13 @@ export default function AdminHeader({
             className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-slate-100 focus:outline-hidden"
           >
             <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs">
-              AD
+              {initials}
             </div>
             <div className="hidden md:flex flex-col text-left">
-              <span className="text-xs font-semibold text-slate-900 leading-tight">Workshop Admin</span>
-              <span className="text-[11px] text-slate-500">Super Admin</span>
+              <span className="text-xs font-semibold text-slate-900 leading-tight">
+                {user?.full_name ?? "Admin"}
+              </span>
+              <span className="text-[11px] text-slate-500">Administrator</span>
             </div>
             <AdminChevronDownIcon className="w-3.5 h-3.5 text-slate-400" />
           </button>
@@ -137,14 +156,14 @@ export default function AdminHeader({
             <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50 text-slate-700 text-sm">
               <div className="px-3.5 py-2 border-b border-slate-100">
                 <p className="font-semibold text-slate-900 text-xs">Signed in as</p>
-                <p className="text-xs text-slate-500 truncate">admin@autopro.com</p>
+                <p className="text-xs text-slate-500 truncate">{user?.email ?? "—"}</p>
               </div>
               <Link
                 href="/admin/seo"
                 onClick={() => setProfileOpen(false)}
                 className="block px-3.5 py-2 hover:bg-slate-50 text-xs text-slate-700"
               >
-                Store & SEO Settings
+                Store &amp; SEO Settings
               </Link>
               <Link
                 href="/"
@@ -156,10 +175,7 @@ export default function AdminHeader({
               </Link>
               <div className="border-t border-slate-100 my-1" />
               <button
-                onClick={() => {
-                  setProfileOpen(false);
-                  alert("Logged out of Admin Portal.");
-                }}
+                onClick={handleSignOut}
                 className="w-full text-left px-3.5 py-2 hover:bg-slate-50 text-xs text-rose-600 font-medium"
               >
                 Sign out

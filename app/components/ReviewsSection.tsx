@@ -38,7 +38,7 @@ export default function ReviewsSection({ initialReviews }: ReviewsSectionProps) 
             What Our Customers Say
           </h2>
           <p className="mt-2 text-sm sm:text-base text-slate-600">
-            Real feedback from vehicle owners who visited AutoPro.
+            Real feedback from vehicle owners who visited Panjtan Pak Auto.
           </p>
         </div>
 

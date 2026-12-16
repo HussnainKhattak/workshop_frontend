@@ -1,18 +1,80 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { PhoneIcon, MailIcon, MapPinIcon, ClockIcon, CheckIcon } from "./Icons";
+import { useContactInfo } from "../context/ContactContext";
+import { useAuth } from "../context/AuthContext";
+import { submitContactMessage, ApiError } from "@/lib/api";
 
 export default function ContactSection() {
+  const { contact } = useContactInfo();
+  const { user, requireAuth } = useAuth();
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      if (user.full_name && !name) setName(user.full_name);
+      if (user.phone && !phone) setPhone(user.phone.replace(/\D/g, "").slice(0, 11));
+    }
+  }, [user, name, phone]);
+
+  const telHref = `tel:${contact.phone.replace(/[^\d+]/g, "")}`;
+  const mailHref = `mailto:${contact.email}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !message.trim()) return;
-    setSubmitted(true);
+    setPhoneError(null);
+    setSubmitError(null);
+
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (!name.trim()) {
+      setSubmitError("Please enter your name.");
+      return;
+    }
+    if (cleanPhone.length !== 11) {
+      setPhoneError("Phone number must contain exactly 11 digits.");
+      return;
+    }
+    if (!message.trim() || message.trim().length < 5) {
+      setSubmitError("Please enter a message (at least 5 characters).");
+      return;
+    }
+
+    requireAuth(
+      async () => {
+        setIsSubmitting(true);
+        setSubmitError(null);
+        try {
+          await submitContactMessage({
+            name: name.trim() || user?.full_name,
+            phone: cleanPhone,
+            email: user?.email,
+            subject: "Direct Contact Inquiry",
+            message: message.trim(),
+          });
+          setSubmitted(true);
+        } catch (err) {
+          console.error("Failed to submit contact message:", err);
+          const msg =
+            err instanceof ApiError
+              ? err.message
+              : err instanceof Error
+              ? err.message
+              : "Unable to send your message. Please check your connection and try again.";
+          setSubmitError(msg);
+        } finally {
+          setIsSubmitting(false);
+        }
+      },
+      { message: "Please log in to send a direct message." }
+    );
   };
 
   return (
@@ -42,13 +104,13 @@ export default function ContactSection() {
               Call Us
             </span>
             <a
-              href="tel:+923001234567"
-              className="font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors mt-0.5 block"
+              href={telHref}
+              className="font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors mt-0.5 block truncate"
             >
-              +92 300 1234567
+              {contact.phone}
             </a>
             <p className="text-[11px] text-slate-500 mt-1">
-              Toll-free customer support line
+              Direct workshop desk support
             </p>
           </div>
 
@@ -61,10 +123,10 @@ export default function ContactSection() {
               Email
             </span>
             <a
-              href="mailto:info@autopro.com"
-              className="font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors mt-0.5 block"
+              href={mailHref}
+              className="font-bold text-sm text-slate-900 hover:text-blue-600 transition-colors mt-0.5 block truncate"
             >
-              info@autopro.com
+              {contact.email}
             </a>
             <p className="text-[11px] text-slate-500 mt-1">
               Average response time: under 2 hours
@@ -79,8 +141,8 @@ export default function ContactSection() {
             <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase block">
               Location
             </span>
-            <div className="font-bold text-sm text-slate-900 mt-0.5">
-              123 Main Industrial Road
+            <div className="font-bold text-sm text-slate-900 mt-0.5 line-clamp-2">
+              {contact.address}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
               Automotive Commercial Hub
@@ -96,10 +158,10 @@ export default function ContactSection() {
               Opening Hours
             </span>
             <div className="font-bold text-xs text-slate-900 mt-0.5 leading-snug">
-              Monday &ndash; Saturday: 9:00 AM &ndash; 7:00 PM
+              {contact.workingDays}: {contact.openingHours} &ndash; {contact.closingHours}
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Sunday: Closed for maintenance
+              Emergency on-call available
             </p>
           </div>
         </div>
@@ -122,7 +184,7 @@ export default function ContactSection() {
               </div>
               <h4 className="text-base font-bold text-slate-900">Message Received!</h4>
               <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                Thank you, <span className="font-semibold text-slate-800">{name}</span>. An AutoPro service specialist will contact you at <span className="font-semibold text-slate-800">{phone}</span> shortly.
+                Thank you, <span className="font-semibold text-slate-800">{name}</span>. A Panjtan Pak Auto service specialist will contact you at <span className="font-semibold text-slate-800">{phone}</span> shortly.
               </p>
               <button
                 type="button"
@@ -149,7 +211,10 @@ export default function ContactSection() {
                     required
                     placeholder="e.g. Asad Ali"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (submitError) setSubmitError(null);
+                    }}
                     className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
                   />
                 </div>
@@ -161,11 +226,20 @@ export default function ContactSection() {
                   <input
                     type="tel"
                     required
-                    placeholder="0300 0000000"
+                    maxLength={11}
+                    placeholder="03001234567"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      const clean = e.target.value.replace(/\D/g, "").slice(0, 11);
+                      setPhone(clean);
+                      if (phoneError) setPhoneError(null);
+                      if (submitError) setSubmitError(null);
+                    }}
                     className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
                   />
+                  {phoneError && (
+                    <p className="mt-1 text-xs text-rose-600 font-medium">{phoneError}</p>
+                  )}
                 </div>
               </div>
 
@@ -178,17 +252,34 @@ export default function ContactSection() {
                   required
                   placeholder="Tell us about your vehicle model and required service..."
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    if (submitError) setSubmitError(null);
+                  }}
                   className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors resize-none"
                 />
               </div>
 
+              {submitError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
+                  {submitError}
+                </div>
+              )}
+
               <div>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md transition-colors cursor-pointer"
+                  disabled={isSubmitting}
+                  className="w-full sm:w-auto px-7 py-3 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-semibold text-sm rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
-                  Send Message
+                  {isSubmitting ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Sending Message...
+                    </span>
+                  ) : (
+                    "Send Message"
+                  )}
                 </button>
               </div>
             </form>

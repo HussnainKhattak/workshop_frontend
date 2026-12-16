@@ -20,7 +20,7 @@ export default function NetworkSection({ onExploreServices }: NetworkSectionProp
               About Our Workshop
             </h2>
             <p className="mt-4 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-              AutoPro is a fully equipped automotive workshop with over 15 years of
+              Panjtan Pak Auto is a fully equipped automotive workshop with over 15 years of
               experience. Our facility features modern diagnostic tools and is staffed by certified
               specialists dedicated to technical precision and honest pricing.
             </p>
@@ -59,7 +59,7 @@ export default function NetworkSection({ onExploreServices }: NetworkSectionProp
               <div className="aspect-4/3 relative w-full">
                 <Image
                   src="/images/workshop/network-facility.jpg"
-                  alt="AutoPro Certified Facility"
+                  alt="Panjtan Pak Auto Certified Facility"
                   fill
                   className="object-cover group-hover:scale-103 transition-transform duration-500"
                   sizes="(max-width: 1024px) 100vw, 40vw"

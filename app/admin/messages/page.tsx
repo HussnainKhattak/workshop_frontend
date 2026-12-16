@@ -9,22 +9,42 @@ import {
   AdminMessagesIcon
 } from '../../components/admin/AdminIcons';
 import { INITIAL_MESSAGES, AdminMessage } from '../../components/admin/adminData';
+import AdminDeleteModal from '../../components/admin/AdminDeleteModal';
 
 export default function AdminMessagesPage() {
   const [messages, setMessages] = useState<AdminMessage[]>(INITIAL_MESSAGES);
   const [search, setSearch] = useState('');
   const [selectedMessage, setSelectedMessage] = useState<AdminMessage | null>(null);
 
+  // In-app Delete Confirmation Modal
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    messageId: string | null;
+    sender: string;
+  }>({
+    isOpen: false,
+    messageId: null,
+    sender: '',
+  });
+
   const handleOpenMessage = (msg: AdminMessage) => {
     setSelectedMessage(msg);
     setMessages(messages.map(m => m.id === msg.id ? { ...m, read: true } : m));
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Delete this contact message?')) {
-      setMessages(messages.filter(m => m.id !== id));
-      if (selectedMessage?.id === id) setSelectedMessage(null);
-    }
+  const handlePromptDelete = (msg: AdminMessage) => {
+    setDeleteModal({
+      isOpen: true,
+      messageId: msg.id,
+      sender: `${msg.sender} (${msg.subject})`,
+    });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteModal.messageId) return;
+    setMessages(messages.filter(m => m.id !== deleteModal.messageId));
+    if (selectedMessage?.id === deleteModal.messageId) setSelectedMessage(null);
+    setDeleteModal({ isOpen: false, messageId: null, sender: '' });
   };
 
   const filtered = messages.filter(m =>
@@ -123,8 +143,8 @@ export default function AdminMessagesPage() {
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => handleDelete(selectedMessage.id)}
-                  className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  onClick={() => handlePromptDelete(selectedMessage)}
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
                 >
                   Delete Message
                 </button>
@@ -139,6 +159,18 @@ export default function AdminMessagesPage() {
           </div>
         </div>
       )}
+
+      {/* In-App Delete Confirmation Modal */}
+      <AdminDeleteModal
+        isOpen={deleteModal.isOpen}
+        title="Delete Contact Message?"
+        message="Are you sure you want to delete this contact message? This action cannot be undone."
+        itemName={deleteModal.sender}
+        confirmLabel="Delete Message"
+        cancelLabel="Cancel"
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteModal({ isOpen: false, messageId: null, sender: '' })}
+      />
     </div>
   );
 }

@@ -5,7 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { getCartCount } from "@/lib/cart";
-import { getActiveSession, logoutSession } from "@/lib/auth";
+import { getActiveSession } from "@/lib/auth";
+import { useAuth } from "@/app/context/AuthContext";
 import {
   UserIcon,
   ShoppingCartIcon,
@@ -23,56 +24,27 @@ import {
 interface NavbarProps {
   onBookServiceClick?: () => void;
   onSignupClick?: () => void;
-  isAuthenticated?: boolean;
-  onLogout?: () => void;
 }
 
 export default function Navbar({
   onBookServiceClick,
   onSignupClick,
-  isAuthenticated: propIsAuthenticated,
-  onLogout,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
   const [cartCount, setCartCount] = useState<number>(0);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const pathname = usePathname();
   const router = useRouter();
   const servicesContainerRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const checkAuth = () => {
-      if (propIsAuthenticated !== undefined) {
-        setIsAuthenticated(propIsAuthenticated);
-      } else {
-        const session = getActiveSession();
-        setIsAuthenticated(session !== null);
-      }
-    };
-
-    checkAuth();
-
-    const handleAuthUpdate = () => {
-      checkAuth();
-    };
-
-    window.addEventListener("auth-updated", handleAuthUpdate);
-    window.addEventListener("storage", handleAuthUpdate);
-    return () => {
-      window.removeEventListener("auth-updated", handleAuthUpdate);
-      window.removeEventListener("storage", handleAuthUpdate);
-    };
-  }, [propIsAuthenticated]);
-
-  const handleLogout = () => {
-    if (onLogout) {
-      onLogout();
-    } else {
-      logoutSession();
-    }
-  };
+  const {
+    user,
+    isAuthenticated,
+    openLogin,
+    openSignup,
+    requireAuth,
+  } = useAuth();
 
   useEffect(() => {
     setCartCount(getCartCount());
@@ -80,9 +52,13 @@ export default function Navbar({
       setCartCount(getCartCount());
     };
     window.addEventListener("cart-updated", handleCartUpdate);
+    window.addEventListener("cartUpdated", handleCartUpdate);
+    window.addEventListener("auth-updated", handleCartUpdate);
     window.addEventListener("storage", handleCartUpdate);
     return () => {
       window.removeEventListener("cart-updated", handleCartUpdate);
+      window.removeEventListener("cartUpdated", handleCartUpdate);
+      window.removeEventListener("auth-updated", handleCartUpdate);
       window.removeEventListener("storage", handleCartUpdate);
     };
   }, []);
@@ -119,11 +95,16 @@ export default function Navbar({
   const handleBookClick = () => {
     setServicesMenuOpen(false);
     setMobileMenuOpen(false);
-    if (onBookServiceClick) {
-      onBookServiceClick();
-    } else {
-      router.push("/book-service");
-    }
+    requireAuth(
+      () => {
+        if (onBookServiceClick) {
+          onBookServiceClick();
+        } else {
+          router.push("/book-service");
+        }
+      },
+      { message: "Please sign in to book your vehicle service appointment" }
+    );
   };
 
   const isServicesActive = pathname?.startsWith("/services") || pathname === "/book-service";
@@ -132,9 +113,9 @@ export default function Navbar({
     <header className="w-full z-40 sticky top-0 bg-white">
       {/* Main Navbar */}
       <nav className="w-full bg-white border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           {/* Logo & Brand */}
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href="/" className="flex items-center gap-3 group shrink-0">
             <div className="relative w-12 h-12 shrink-0">
               <Image
                 src="/logo.jpg"
@@ -156,7 +137,7 @@ export default function Navbar({
           </Link>
 
           {/* Desktop Navigation Links */}
-          <div className="hidden lg:flex items-center gap-7">
+          <div className="hidden lg:flex items-center gap-5 xl:gap-7">
             {/* Home */}
             <Link
               href="/"
@@ -319,7 +300,7 @@ export default function Navbar({
                         <ul className="mt-3.5 space-y-1.5 text-[11px] text-slate-700 font-medium">
                           <li className="flex items-center gap-1.5">
                             <CheckIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                            <span>Rs. 0 Advance · Pay after test</span>
+                            <span>PKR 0 Advance · Pay after test</span>
                           </li>
                           <li className="flex items-center gap-1.5">
                             <CheckIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -384,20 +365,20 @@ export default function Navbar({
               )}
             </Link>
 
-            {/* Gallery */}
-            <Link
-              href="/#gallery"
-              className="text-sm font-medium transition-colors relative py-2 text-slate-700 hover:text-blue-600"
-            >
-              Gallery
-            </Link>
-
             {/* About Us */}
             <Link
               href="/#about"
               className="text-sm font-medium transition-colors relative py-2 text-slate-700 hover:text-blue-600"
             >
               About Us
+            </Link>
+
+            {/* Gallery */}
+            <Link
+              href="/#gallery"
+              className="text-sm font-medium transition-colors relative py-2 text-slate-700 hover:text-blue-600"
+            >
+              Gallery
             </Link>
 
             {/* Contact */}
@@ -410,7 +391,7 @@ export default function Navbar({
           </div>
 
           {/* Desktop Actions */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
             {/* Cart Icon with badge */}
             <Link
               href="/cart"
@@ -429,48 +410,36 @@ export default function Navbar({
               )}
             </Link>
 
-            {/* Authenticated State: Profile & Logout */}
+            {/* Authenticated State: Circular profile icon */}
             {isAuthenticated ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/profile"
-                  className={`flex items-center gap-1.5 text-sm font-medium transition-colors py-2 px-2.5 rounded-lg ${
-                    pathname === "/profile"
-                      ? "text-blue-600 bg-blue-50 font-semibold"
-                      : "text-slate-700 hover:text-blue-600 hover:bg-slate-50"
-                  }`}
-                  title="Profile & Orders"
-                >
-                  <UserIcon className="w-4 h-4 text-slate-500" />
-                  Profile
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="text-xs font-medium text-slate-500 hover:text-red-600 transition-colors py-2 px-2 rounded-lg hover:bg-slate-50 cursor-pointer"
-                  title="Sign out of your account"
-                >
-                  Logout
-                </button>
-              </div>
+              <Link
+                href="/profile"
+                className={`w-9 h-9 rounded-full flex items-center justify-center border-2 transition-colors shrink-0 ${
+                  pathname === "/profile"
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "bg-slate-100 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600"
+                }`}
+                title={user?.full_name ? user.full_name : "My Profile"}
+                aria-label="My Profile"
+              >
+                <UserIcon className="w-4 h-4" />
+              </Link>
             ) : (
-              /* Logged-Out State: Only show existing Signup option */
-              onSignupClick && (
-                <button
-                  type="button"
-                  onClick={onSignupClick}
-                  className="flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-blue-600 transition-colors py-2 px-2.5 rounded-lg hover:bg-slate-50 cursor-pointer"
-                >
-                  <UserIcon className="w-4 h-4 text-slate-500" />
-                  Signup
-                </button>
-              )
+              /* Logged-Out State: Login button */
+              <button
+                type="button"
+                onClick={() => openLogin()}
+                className="flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-blue-600 transition-colors py-2 px-2.5 rounded-lg hover:bg-slate-50 cursor-pointer"
+              >
+                <UserIcon className="w-4 h-4 text-slate-500" />
+                Login
+              </button>
             )}
 
             {/* Book a Service CTA Button */}
             <button
               onClick={handleBookClick}
-              className="bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm hover:shadow transition-all cursor-pointer"
+              className="bg-blue-600 hover:bg-blue-700 active:scale-98 text-white text-sm font-semibold px-4 lg:px-5 py-2.5 rounded-lg shadow-sm hover:shadow transition-all cursor-pointer shrink-0"
             >
               Book a Service
             </button>
@@ -548,7 +517,7 @@ export default function Navbar({
                     >
                       <span>Book a Service / Quote</span>
                       <span className="text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-blue-200">
-                        Rs. 0 Advance
+                        PKR 0 Advance
                       </span>
                     </Link>
                     <Link
@@ -595,6 +564,15 @@ export default function Navbar({
                 Spare Parts
               </Link>
 
+              {/* About Us */}
+              <Link
+                href="/#about"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-50"
+              >
+                About Us
+              </Link>
+
               {/* Gallery */}
               <Link
                 href="/#gallery"
@@ -604,13 +582,13 @@ export default function Navbar({
                 Gallery
               </Link>
 
-              {/* About Us */}
+              {/* Contact */}
               <Link
-                href="/#about"
+                href="/#contact"
                 onClick={() => setMobileMenuOpen(false)}
                 className="px-3 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-50"
               >
-                About Us
+                Contact
               </Link>
 
               {/* Cart */}
@@ -646,46 +624,29 @@ export default function Navbar({
                   }`}
                 >
                   <UserIcon className="w-4 h-4 text-slate-500" />
-                  Profile &amp; Orders
+                  <span>Profile &amp; Orders</span>
+                  {user?.full_name && (
+                    <span className="text-xs text-slate-400 font-normal truncate max-w-[120px]">
+                      ({user.full_name})
+                    </span>
+                  )}
                 </Link>
               )}
-
-              {/* Contact */}
-              <Link
-                href="/#contact"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-50"
-              >
-                Contact
-              </Link>
             </div>
 
             <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
-              {isAuthenticated ? (
+              {!isAuthenticated && (
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    handleLogout();
+                    openLogin();
                   }}
-                  className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50"
                 >
-                  Logout
+                  <UserIcon className="w-4 h-4 text-slate-500" />
+                  Login
                 </button>
-              ) : (
-                onSignupClick && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      onSignupClick();
-                    }}
-                    className="flex items-center justify-center gap-2 py-2.5 text-sm font-semibold text-slate-700 border border-slate-200 rounded-lg cursor-pointer"
-                  >
-                    <UserIcon className="w-4 h-4" />
-                    Signup
-                  </button>
-                )
               )}
               <button
                 onClick={() => {

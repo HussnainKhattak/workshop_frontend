@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { WORKSHOP_SERVICES, ServiceItem } from "@/app/data/servicesData";
+import { useAuth } from "@/app/context/AuthContext";
+import { useContactInfo } from "@/app/context/ContactContext";
+import { createBooking, ApiError } from "@/lib/api";
+import { formatPrice } from "@/lib/utils";
 import {
   CheckIcon,
   PhoneIcon,
@@ -48,8 +52,13 @@ export default function BookingQuoteForm({
 
   // Booking Schedule
   const [date, setDate] = useState("2026-10-22");
+  const [minDate, setMinDate] = useState<string | undefined>(undefined);
   const [timeSlot, setTimeSlot] = useState("Morning (09:00 AM - 12:00 PM)");
   const [workshopBay, setWorkshopBay] = useState("Bay 01 (Starter & Alternator Testing Lab)");
+
+  useEffect(() => {
+    setMinDate(new Date().toISOString().split("T")[0]);
+  }, []);
 
   // Customer Contact
   const [customerName, setCustomerName] = useState("");
@@ -61,6 +70,7 @@ export default function BookingQuoteForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [bookingRefId, setBookingRefId] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Price calculations in PKR
   const chosenPackage = useMemo(() => {
@@ -72,23 +82,62 @@ export default function BookingQuoteForm({
     );
   }, [currentService, selectedPackageIndex]);
 
-  const formattedEstimatedPrice = new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    maximumFractionDigits: 0,
-  }).format(chosenPackage.price);
+  const formattedEstimatedPrice = formatPrice(chosenPackage.price);
+
+  const { user, requireAuth } = useAuth();
+  const { contact } = useContactInfo();
+
+  useEffect(() => {
+    if (user) {
+      if (user.full_name && !customerName) setCustomerName(user.full_name);
+      if (user.phone && !phone) setPhone(user.phone.replace(/\D/g, "").slice(0, 11));
+    }
+  }, [user, customerName, phone]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    setSubmitError(null);
 
-    setTimeout(() => {
-      const randomCode = `PPA-${Math.floor(1000 + Math.random() * 9000)}`;
-      setBookingRefId(randomCode);
-      setIsSubmitting(false);
-      setIsSubmitted(true);
-      if (onSuccess) onSuccess();
-    }, 600);
+    requireAuth(
+      async () => {
+        const cleanPhone = phone.replace(/\D/g, "");
+        if (cleanPhone.length !== 11) {
+          setSubmitError("Phone number must contain exactly 11 digits.");
+          return;
+        }
+
+        setIsSubmitting(true);
+        try {
+          const res = await createBooking({
+            service_name: currentService?.title || selectedSlug,
+            customer_name: customerName.trim() || user?.full_name || "Valued Customer",
+            customer_phone: cleanPhone,
+            customer_email: user?.email || undefined,
+            vehicle_make: make,
+            vehicle_model: modelYear,
+            preferred_date: date,
+            preferred_time: timeSlot,
+            message: issueNotes ? `${issueNotes} [Package: ${chosenPackage.name}, City: ${city}, Bay: ${workshopBay}]` : `[Package: ${chosenPackage.name}, City: ${city}, Bay: ${workshopBay}]`,
+          });
+          const code = `PPA-${res.id.toString().padStart(4, "0")}`;
+          setBookingRefId(code);
+          setIsSubmitted(true);
+          if (onSuccess) onSuccess();
+        } catch (err) {
+          console.error("Failed to submit service booking:", err);
+          const msg =
+            err instanceof ApiError
+              ? err.message
+              : err instanceof Error
+              ? err.message
+              : "Unable to submit your booking. Please check your details and try again.";
+          setSubmitError(msg);
+        } finally {
+          setIsSubmitting(false);
+        }
+      },
+      { message: "Please log in to book a service." }
+    );
   };
 
   const handleReset = () => {
@@ -100,8 +149,10 @@ export default function BookingQuoteForm({
 
   // WhatsApp Message Generator
   const whatsappUrl = useMemo(() => {
+    const rawNumber = (contact.whatsapp || contact.phone || "923001234567").replace(/\D/g, "");
+    const waNumber = rawNumber.startsWith("0") ? `92${rawNumber.slice(1)}` : rawNumber;
     const text = encodeURIComponent(
-      `Assalam o Alaikum Panjtan Pak Auto!\n\nI have submitted a ${
+      `Assalam o Alaikum ${contact.workshopName || "Panjtan Pak Auto"}!\n\nI have submitted a ${
         formMode === "book" ? "Service Booking" : "Quote Request"
       } (Ref: ${bookingRefId}):\n- Vehicle: ${make} ${modelYear}\n- Service: ${currentService?.title}\n- Package: ${
         chosenPackage.name
@@ -109,8 +160,9 @@ export default function BookingQuoteForm({
         issueNotes || "Standard inspection"
       }\n\nPlease confirm my slot!`
     );
-    return `https://wa.me/923001234567?text=${text}`;
+    return `https://wa.me/${waNumber}?text=${text}`;
   }, [
+    contact,
     formMode,
     bookingRefId,
     make,
@@ -152,7 +204,7 @@ export default function BookingQuoteForm({
               <div className="text-lg font-black text-blue-600">{bookingRefId}</div>
             </div>
             <span className="text-xs px-2.5 py-1 bg-blue-100 text-blue-800 font-semibold rounded-lg">
-              AutoPro Workshop
+              Panjtan Pak Auto
             </span>
           </div>
 
@@ -332,7 +384,7 @@ export default function BookingQuoteForm({
               >
                 {WORKSHOP_SERVICES.map((srv) => (
                   <option key={srv.slug} value={srv.slug}>
-                    [{srv.category}] — {srv.title} (Starting Rs. {srv.startingPrice.toLocaleString()})
+                    [{srv.category}] — {srv.title} (Starting {formatPrice(srv.startingPrice)})
                   </option>
                 ))}
               </select>
@@ -365,7 +417,7 @@ export default function BookingQuoteForm({
                         )}
                       </div>
                       <div className="text-sm font-extrabold text-blue-600 mt-1">
-                        Rs. {pkg.price.toLocaleString()}
+                        {formatPrice(pkg.price)}
                       </div>
                       <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
                         {pkg.description}
@@ -394,6 +446,7 @@ export default function BookingQuoteForm({
                 <input
                   type="date"
                   required
+                  min={minDate}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full text-xs sm:text-sm border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium transition-colors"
@@ -476,9 +529,14 @@ export default function BookingQuoteForm({
               <input
                 type="tel"
                 required
-                placeholder="e.g. 0300 1234567"
+                maxLength={11}
+                placeholder="03001234567"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  const clean = e.target.value.replace(/\D/g, "").slice(0, 11);
+                  setPhone(clean);
+                  if (submitError) setSubmitError(null);
+                }}
                 className="w-full text-xs sm:text-sm border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
               />
             </div>
@@ -518,26 +576,33 @@ export default function BookingQuoteForm({
                 <span>{currentService?.warranty}</span>
               </span>
               <span>·</span>
-              <span className="text-slate-500">Advance: Rs. 0</span>
+              <span className="text-slate-500">Advance: PKR 0</span>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full md:w-auto px-7 py-3 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-semibold text-sm rounded-xl transition-all shadow-md hover:shadow-lg cursor-pointer disabled:opacity-50"
-          >
-            {isSubmitting ? (
-              <span className="inline-flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Processing...
-              </span>
-            ) : formMode === "book" ? (
-              "Confirm Workshop Booking ➔"
-            ) : (
-              "Get Free Price Quote ➔"
+          <div className="flex flex-col items-end gap-2 w-full md:w-auto">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full md:w-auto px-7 py-3 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-semibold text-sm rounded-xl transition-all shadow-md hover:shadow-lg cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Processing...
+                </span>
+              ) : formMode === "book" ? (
+                "Confirm Workshop Booking ➔"
+              ) : (
+                "Get Free Price Quote ➔"
+              )}
+            </button>
+            {submitError && (
+              <p className="text-xs text-rose-600 font-medium text-center md:text-right">
+                {submitError}
+              </p>
             )}
-          </button>
+          </div>
         </div>
       </form>
     </div>

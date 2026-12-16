@@ -15,20 +15,19 @@ import {
   ChevronDownIcon,
 } from "@/app/components/Icons";
 import BookingQuoteForm from "./BookingQuoteForm";
+import { useContactInfo } from "@/app/context/ContactContext";
+import { formatPrice } from "@/lib/utils";
 
 interface ServiceDetailViewProps {
   service: ServiceItem;
 }
 
 export default function ServiceDetailView({ service }: ServiceDetailViewProps) {
+  const { contact } = useContactInfo();
   const [selectedImage, setSelectedImage] = useState<string>(service.image);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const formattedPrice = new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    maximumFractionDigits: 0,
-  }).format(service.startingPrice);
+  const formattedPrice = formatPrice(service.startingPrice);
 
   const relatedServices = WORKSHOP_SERVICES.filter(
     (s) => s.slug !== service.slug
@@ -119,7 +118,7 @@ export default function ServiceDetailView({ service }: ServiceDetailViewProps) {
               {/* Quick Workshop Guarantee Box matching NetworkSection.tsx */}
               <div className="p-3.5 sm:p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-2.5 sm:space-y-3">
                 <span className="text-[10px] sm:text-[11px] font-bold tracking-wider text-slate-500 uppercase block">
-                  AutoPro Workshop Standard
+                  Panjtan Pak Auto Standard
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="flex items-center gap-1.5 sm:gap-2 text-slate-700 min-w-0">
@@ -223,7 +222,7 @@ export default function ServiceDetailView({ service }: ServiceDetailViewProps) {
                 </button>
 
                 <a
-                  href="tel:+923001234567"
+                  href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}
                   className="inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-800 font-semibold text-sm transition-colors text-center"
                 >
                   <PhoneIcon className="w-4 h-4 text-blue-600" />
@@ -333,11 +332,7 @@ export default function ServiceDetailView({ service }: ServiceDetailViewProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
               {service.packages.map((pkg) => {
-                const pkgFormatted = new Intl.NumberFormat("en-PK", {
-                  style: "currency",
-                  currency: "PKR",
-                  maximumFractionDigits: 0,
-                }).format(pkg.price);
+                const pkgFormatted = formatPrice(pkg.price);
 
                 return (
                   <div
@@ -491,11 +486,7 @@ export default function ServiceDetailView({ service }: ServiceDetailViewProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {relatedServices.map((rel) => {
-                const relPrice = new Intl.NumberFormat("en-PK", {
-                  style: "currency",
-                  currency: "PKR",
-                  maximumFractionDigits: 0,
-                }).format(rel.startingPrice);
+                const relPrice = formatPrice(rel.startingPrice);
 
                 return (
                   <Link

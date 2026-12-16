@@ -8,10 +8,10 @@ import Footer from "@/app/components/Footer";
 import BookingModal from "@/app/components/BookingModal";
 import SignupModal from "@/app/components/SignupModal";
 import { ShopContext } from "@/app/context/ShopContext";
+import { useToast } from "@/app/context/ToastContext";
 import ProductCard from "@/app/components/spare-parts/ProductCard";
 import type { Product } from "@/app/types/product";
-
-const formatPrice = (amount: number) => `Rs. ${amount.toLocaleString("en-PK")}`;
+import { formatPrice } from "@/lib/utils";
 
 interface ProductDetailViewProps {
   product: Product;
@@ -19,7 +19,8 @@ interface ProductDetailViewProps {
 }
 
 export default function ProductDetailView({ product, relatedProducts }: ProductDetailViewProps) {
-  const { addToCart } = useContext(ShopContext);
+  const { addToCart, cartItems } = useContext(ShopContext);
+  const { showToast } = useToast();
 
   const [selectedImage, setSelectedImage] = useState<number>(0);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
@@ -27,8 +28,31 @@ export default function ProductDetailView({ product, relatedProducts }: ProductD
   const [addedNotice, setAddedNotice] = useState(false);
 
   const handleAddToCart = () => {
-    if (!product || !product.inStock) return;
-    addToCart(product.id);
+    if (!product) return;
+    const avail =
+      typeof product.stock_quantity === "number"
+        ? product.stock_quantity
+        : product.inStock
+        ? 9999
+        : 0;
+
+    if (!product.inStock || avail <= 0) {
+      showToast(`Sorry, '${product.name}' is currently out of stock.`, "warning");
+      return;
+    }
+
+    const currentInCart = cartItems[product.id] || 0;
+    if (currentInCart + 1 > avail) {
+      const units = avail === 1 ? "1 unit" : `${avail} units`;
+      const verb = avail === 1 ? "is" : "are";
+      showToast(
+        `Sorry, only ${units} of ${product.name} ${verb} currently available. Please adjust the quantity in your cart before placing your order.`,
+        "warning"
+      );
+      return;
+    }
+
+    addToCart(product);
     setAddedNotice(true);
     setTimeout(() => setAddedNotice(false), 2500);
   };
@@ -74,12 +98,40 @@ export default function ProductDetailView({ product, relatedProducts }: ProductD
                       fill
                       priority
                       className="object-contain p-4"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = "none";
+                        const fallback = e.currentTarget.parentElement?.querySelector(".detail-placeholder");
+                        if (fallback) (fallback as HTMLElement).style.display = "flex";
+                      }}
                     />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-4xl">🔧</div>
-                  )}
+                  ) : null}
+
+                  <div
+                    className={`detail-placeholder absolute inset-0 flex flex-col items-center justify-center bg-slate-100 text-slate-400 ${
+                      product.images[selectedImage] ? "hidden" : "flex"
+                    }`}
+                  >
+                    <svg
+                      className="w-16 h-16 stroke-current text-slate-300"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth={1.5}
+                      stroke="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.07a4.5 4.5 0 004.486-6.32l-3.27 3.27a1.5 1.5 0 01-2.122-2.122l3.27-3.27a4.5 4.5 0 00-6.32 4.486c.118.58.094 1.193-.07 1.743"
+                      />
+                    </svg>
+                    <span className="text-xs font-medium text-slate-400 mt-2 uppercase tracking-wider">
+                      Spare Part Photo Not Available
+                    </span>
+                  </div>
+
                   <span
-                    className={`absolute left-3 top-3 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    className={`absolute left-3 top-3 z-10 rounded-md px-2.5 py-1 text-xs font-semibold shadow-xs ${
                       product.inStock ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"
                     }`}
                   >

@@ -1,40 +1,108 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useContext } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import Navbar from "@/app/components/Navbar";
 import Footer from "@/app/components/Footer";
-import { loadCart, saveCart, type CartItem } from "@/lib/cart";
+import {
+  loadCart,
+  saveCart,
+  removeFromCart as removeFromCartLib,
+  updateCartQuantity as updateCartQuantityLib,
+  type CartItem,
+} from "@/lib/cart";
+import { useAuth } from "@/app/context/AuthContext";
+import { ShopContext } from "@/app/context/ShopContext";
+import { useToast } from "@/app/context/ToastContext";
 
 export default function CartPage() {
+  const router = useRouter();
+  const { requireAuth } = useAuth();
+  const { products } = useContext(ShopContext);
+  const { showToast } = useToast();
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
 
-  // Load saved cart on initial mount
-  useEffect(() => {
-    setItems(loadCart());
+  // Sync cart atomically from localStorage
+  const refreshCartFromStorage = useCallback(() => {
+    const currentItems = loadCart();
+    setItems(currentItems);
     setLoaded(true);
   }, []);
 
-  // Save whenever items change (after initial load)
+  // Initial load and reactive event subscription
   useEffect(() => {
-    if (loaded) {
-      saveCart(items);
-    }
-  }, [items, loaded]);
+    refreshCartFromStorage();
+
+    window.addEventListener("cart-updated", refreshCartFromStorage);
+    window.addEventListener("cartUpdated", refreshCartFromStorage);
+    window.addEventListener("auth-updated", refreshCartFromStorage);
+    window.addEventListener("storage", refreshCartFromStorage);
+
+    return () => {
+      window.removeEventListener("cart-updated", refreshCartFromStorage);
+      window.removeEventListener("cartUpdated", refreshCartFromStorage);
+      window.removeEventListener("auth-updated", refreshCartFromStorage);
+      window.removeEventListener("storage", refreshCartFromStorage);
+    };
+  }, [refreshCartFromStorage]);
 
   function changeQty(id: CartItem["id"], change: number) {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, qty: Math.max(1, (item.qty || 1) + change) } : item
-      )
+    const targetId = String(id);
+    const prod = products.find(
+      (p) => String(p.id) === targetId || (p.sku && p.sku === targetId)
+    );
+    const knownMaxStock =
+      typeof prod?.stock_quantity === "number" ? prod.stock_quantity : undefined;
+    const updated = updateCartQuantityLib(id, change, knownMaxStock);
+    setItems(updated);
+  }
+
+  function handleProceedToCheckout() {
+    // Validate stock for all items in the cart before navigating
+    for (const item of items) {
+      const targetId = String(item.id);
+      const prod = products.find(
+        (p) => String(p.id) === targetId || (p.sku && p.sku === targetId)
+      );
+      const avail =
+        typeof prod?.stock_quantity === "number" ? prod.stock_quantity : item.maxStock;
+
+      if (typeof avail === "number") {
+        const qty = Number(item.qty) || 1;
+        if (avail <= 0) {
+          showToast(
+            `Sorry, '${item.name}' is currently out of stock. Please remove it from your cart before placing your order.`,
+            "warning"
+          );
+          return;
+        }
+        if (qty > avail) {
+          const units = avail === 1 ? "1 unit" : `${avail} units`;
+          const verb = avail === 1 ? "is" : "are";
+          showToast(
+            `Sorry, only ${units} of ${item.name} ${verb} currently available. Please adjust the quantity in your cart before placing your order.`,
+            "warning"
+          );
+          return;
+        }
+      }
+    }
+
+    requireAuth(
+      () => router.push("/checkout"),
+      { message: "Please sign in to proceed to checkout" }
     );
   }
 
   function removeItem(id: CartItem["id"]) {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    const updated = removeFromCartLib(id);
+    setItems(updated);
+    setFeedbackMessage("Item removed from your cart.");
+    setTimeout(() => setFeedbackMessage(""), 2000);
   }
 
   function handleManualUpdate() {
@@ -43,8 +111,8 @@ export default function CartPage() {
     setTimeout(() => setFeedbackMessage(""), 2500);
   }
 
-  const itemsCount = items.reduce((sum, i) => sum + (i.qty || 1), 0);
-  const subtotal = items.reduce((sum, i) => sum + i.price * (i.qty || 1), 0);
+  const itemsCount = items.reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+  const subtotal = items.reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans selection:bg-blue-600 selection:text-white">
@@ -104,16 +172,16 @@ export default function CartPage() {
                     </p>
                     <div className="mt-6 flex flex-wrap gap-3 justify-center">
                       <Link
-                        href="/services"
+                        href="/spare-parts"
                         className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs transition-colors"
                       >
-                        Explore Services
+                        Browse Spare Parts
                       </Link>
                       <Link
-                        href="/workshops"
+                        href="/services"
                         className="px-5 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors"
                       >
-                        Find a Workshop Bay
+                        Explore Services
                       </Link>
                     </div>
                   </div>
@@ -147,10 +215,10 @@ export default function CartPage() {
                             In Stock
                           </span>
                           <p className="mt-1 text-sm font-medium text-slate-900">
-                            Rs. {item.price.toLocaleString("en-PK")}
+                            PKR {item.price.toLocaleString("en-PK")}
                             {item.oldPrice && (
                               <span className="ml-2 text-xs text-slate-400 line-through">
-                                Rs. {item.oldPrice.toLocaleString("en-PK")}
+                                PKR {item.oldPrice.toLocaleString("en-PK")}
                               </span>
                             )}
                           </p>
@@ -188,7 +256,7 @@ export default function CartPage() {
                         <div className="sm:text-right">
                           <span className="sm:hidden text-xs text-slate-500 mr-2">Total:</span>
                           <span className="font-bold text-slate-900 text-sm sm:text-base">
-                            Rs. {(item.price * item.qty).toLocaleString("en-PK")}
+                            PKR {(item.price * item.qty).toLocaleString("en-PK")}
                           </span>
                         </div>
                         <button
@@ -241,18 +309,19 @@ export default function CartPage() {
                 <div className="flex justify-between border-t border-slate-200 pt-3 text-base">
                   <span className="font-semibold text-slate-900">Subtotal</span>
                   <span className="font-bold text-blue-600">
-                    Rs. {subtotal.toLocaleString("en-PK")}
+                    PKR {subtotal.toLocaleString("en-PK")}
                   </span>
                 </div>
               </div>
 
               {items.length > 0 ? (
-                <Link
-                  href="/checkout"
-                  className="mt-6 block w-full rounded-lg bg-blue-600 hover:bg-blue-700 py-3 text-center text-sm font-semibold text-white shadow-xs transition-colors"
+                <button
+                  type="button"
+                  onClick={handleProceedToCheckout}
+                  className="mt-6 block w-full rounded-lg bg-blue-600 hover:bg-blue-700 py-3 text-center text-sm font-semibold text-white shadow-xs transition-colors cursor-pointer"
                 >
                   Proceed to Checkout &rarr;
-                </Link>
+                </button>
               ) : (
                 <button
                   disabled
@@ -270,7 +339,7 @@ export default function CartPage() {
                   <span className="text-blue-600">✓</span> Cash on Delivery &amp; Bank Transfer Available
                 </p>
                 <p className="flex items-center gap-1.5">
-                  <span className="text-blue-600">✓</span> Support from certified AutoPro technicians
+                  <span className="text-blue-600">✓</span> Support from certified Panjtan Pak Auto technicians
                 </p>
               </div>
             </aside>

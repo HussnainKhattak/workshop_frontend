@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { XIcon, CheckIcon } from "./Icons";
+import { useAuth } from "@/app/context/AuthContext";
+import { createBooking, ApiError } from "@/lib/api";
+import {
+  isValidPhone,
+  isValidDateDDMMYYYY,
+  isPastDateDDMMYYYY,
+  convertDDMMYYYYToBackend,
+  convertBackendToDDMMYYYY,
+} from "@/lib/validation";
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -14,20 +23,116 @@ export default function BookingModal({
   onClose,
   defaultService = "Vehicle Maintenance",
 }: BookingModalProps) {
+  const { user, requireAuth } = useAuth();
   const [carMake, setCarMake] = useState("Toyota");
   const [carModel, setCarModel] = useState("Corolla 2021");
   const [service, setService] = useState(defaultService);
-  const [date, setDate] = useState("2026-10-20");
-  const [time, setTime] = useState("10:00 AM");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("10:00");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [minDate, setMinDate] = useState<string | undefined>(undefined);
+
+  const datePickerRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setMinDate(new Date().toISOString().split("T")[0]);
+  }, []);
+
+  useEffect(() => {
+    if (defaultService) {
+      setService(defaultService);
+    }
+  }, [defaultService]);
+
+  useEffect(() => {
+    if (user) {
+      if (user.full_name && !name) setName(user.full_name);
+      if (user.phone && !phone) setPhone(user.phone.replace(/\D/g, "").slice(0, 11));
+    }
+  }, [user, name, phone]);
 
   if (!isOpen) return null;
 
+  const handleNativeDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const isoVal = e.target.value;
+    if (isoVal) {
+      setDate(convertBackendToDDMMYYYY(isoVal));
+      setSubmitError(null);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitted(true);
+    setSubmitError(null);
+
+    requireAuth(
+      async () => {
+        // 1. Vehicle Make validation
+        if (!carMake.trim()) {
+          setSubmitError("Please select a vehicle make.");
+          return;
+        }
+
+        // 2. Date validation
+        const trimmedDate = date.trim();
+        if (!trimmedDate) {
+          setSubmitError("Please enter a valid appointment date.");
+          return;
+        }
+        if (!isValidDateDDMMYYYY(trimmedDate)) {
+          setSubmitError("Please enter a valid appointment date in DD/MM/YYYY format.");
+          return;
+        }
+        if (isPastDateDDMMYYYY(trimmedDate)) {
+          setSubmitError("Appointment date cannot be in the past. Please select today or a future date.");
+          return;
+        }
+
+        // 3. Time validation
+        if (!time.trim()) {
+          setSubmitError("Please enter a valid appointment time.");
+          return;
+        }
+
+        // 4. Phone validation: exactly 11 digits
+        const cleanPhone = phone.replace(/\D/g, "");
+        if (cleanPhone.length !== 11) {
+          setSubmitError("Phone number must contain exactly 11 digits.");
+          return;
+        }
+
+        try {
+          setIsSubmitting(true);
+          const backendDate = convertDDMMYYYYToBackend(trimmedDate);
+          await createBooking({
+            service_name: service,
+            customer_name: name.trim() || user?.full_name || "Valued Customer",
+            customer_phone: cleanPhone,
+            customer_email: user?.email || undefined,
+            vehicle_make: carMake,
+            vehicle_model: carModel,
+            preferred_date: backendDate,
+            preferred_time: time,
+          });
+          setIsSubmitted(true);
+        } catch (err: unknown) {
+          const msg =
+            err instanceof ApiError
+              ? err.message
+              : err instanceof Error
+              ? err.message
+              : "Failed to record booking. Please try again.";
+          setSubmitError(msg);
+        } finally {
+          setIsSubmitting(false);
+        }
+      },
+      { message: "Please log in to book a service." }
+    );
   };
 
   const handleReset = () => {
@@ -42,7 +147,7 @@ export default function BookingModal({
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900 text-white">
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-            <h3 className="font-semibold text-base sm:text-lg tracking-tight">Book a Service at AutoPro</h3>
+            <h3 className="font-semibold text-base sm:text-lg tracking-tight">Book a Service at Panjtan Pak Auto</h3>
           </div>
           <button
             onClick={onClose}
@@ -62,7 +167,7 @@ export default function BookingModal({
             <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
               Thank you, <span className="font-semibold text-slate-800">{name || "Valued Customer"}</span>. Your service appointment for{" "}
               <span className="font-semibold text-blue-600">{service}</span> at{" "}
-              <span className="font-semibold text-slate-800">AutoPro Workshop</span> is scheduled for{" "}
+              <span className="font-semibold text-slate-800">Panjtan Pak Auto</span> is scheduled for{" "}
               <span className="font-semibold text-slate-800">{date} at {time}</span>.
             </p>
             <div className="p-3.5 sm:p-4 bg-slate-50 rounded-xl text-left text-xs text-slate-600 space-y-1.5 border border-slate-100">
@@ -72,11 +177,11 @@ export default function BookingModal({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Location:</span>
-                <span className="font-medium text-slate-800">AutoPro Workshop — Service Bay #3</span>
+                <span className="font-medium text-slate-800">Panjtan Pak Auto — Service Bay</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Service Guarantee:</span>
-                <span className="font-medium text-emerald-600">30-Day AutoPro Warranty</span>
+                <span className="font-medium text-emerald-600">30-Day Panjtan Pak Auto Warranty</span>
               </div>
             </div>
             <button
@@ -98,6 +203,7 @@ export default function BookingModal({
                 >
                   <option value="Toyota">Toyota</option>
                   <option value="Honda">Honda</option>
+                  <option value="Suzuki">Suzuki</option>
                   <option value="BMW">BMW</option>
                   <option value="Mercedes-Benz">Mercedes-Benz</option>
                   <option value="Audi">Audi</option>
@@ -139,26 +245,59 @@ export default function BookingModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Appointment Date</label>
-                <input
-                  type="date"
-                  required
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full text-xs sm:text-sm border border-slate-200 rounded-lg p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    placeholder="DD/MM/YYYY"
+                    value={date}
+                    maxLength={10}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^\d/]/g, "").slice(0, 10);
+                      setDate(val);
+                      if (submitError) setSubmitError(null);
+                    }}
+                    className="w-full text-xs sm:text-sm border border-slate-200 rounded-lg p-2.5 pr-10 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        datePickerRef.current?.showPicker();
+                      } catch {
+                        datePickerRef.current?.focus();
+                      }
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 p-1 cursor-pointer"
+                    title="Choose from calendar"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </button>
+                  <input
+                    type="date"
+                    ref={datePickerRef}
+                    min={minDate}
+                    onChange={handleNativeDateChange}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Preferred Time</label>
-                <select
+                <input
+                  type="time"
+                  required
                   value={time}
-                  onChange={(e) => setTime(e.target.value)}
+                  onChange={(e) => {
+                    setTime(e.target.value);
+                    if (submitError) setSubmitError(null);
+                  }}
                   className="w-full text-xs sm:text-sm border border-slate-200 rounded-lg p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                >
-                  <option value="09:30 AM">09:30 AM</option>
-                  <option value="11:00 AM">11:00 AM</option>
-                  <option value="02:00 PM">02:00 PM</option>
-                  <option value="04:30 PM">04:30 PM</option>
-                </select>
+                />
               </div>
             </div>
 
@@ -179,9 +318,14 @@ export default function BookingModal({
                 <input
                   type="tel"
                   required
-                  placeholder="0300 1234567"
+                  maxLength={11}
+                  placeholder="03001234567"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    const clean = e.target.value.replace(/\D/g, "").slice(0, 11);
+                    setPhone(clean);
+                    if (submitError) setSubmitError(null);
+                  }}
                   className="w-full text-xs sm:text-sm border border-slate-200 rounded-lg p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -190,10 +334,14 @@ export default function BookingModal({
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-md transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold rounded-xl shadow-md transition-colors cursor-pointer"
               >
-                Confirm Appointment
+                {isSubmitting ? "Submitting Booking..." : "Confirm Appointment"}
               </button>
+              {submitError && (
+                <p className="mt-2 text-xs text-rose-600 text-center font-medium">{submitError}</p>
+              )}
             </div>
             <p className="text-center text-[11px] text-slate-500">
               No advance payment required. Pay directly at the workshop after inspection.

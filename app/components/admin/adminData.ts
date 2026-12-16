@@ -151,6 +151,39 @@ export interface AdminGalleryItem {
   dateAdded: string;
 }
 
+export const PREDEFINED_BRANDS = [
+  "Toyota",
+  "Honda",
+  "Suzuki",
+  "Nissan",
+  "Hyundai",
+  "Kia",
+  "Mitsubishi",
+  "Mazda",
+  "BMW",
+  "Mercedes-Benz",
+  "Audi",
+  "Other",
+];
+
+export const PREDEFINED_CATEGORIES = [
+  "Engine Parts",
+  "Brake System",
+  "Suspension & Steering",
+  "Transmission Parts",
+  "Electrical & Electronics",
+  "Filters",
+  "Cooling System",
+  "Fuel System",
+  "Clutch Parts",
+  "Body Parts",
+  "Lights & Indicators",
+  "Tyres & Wheels",
+  "Batteries",
+  "Accessories",
+  "Other",
+];
+
 // Initial state data without dummy/mock entries (ready for FastAPI backend data)
 export const INITIAL_PRODUCTS: AdminProduct[] = [];
 export const INITIAL_ORDERS: AdminOrder[] = [];

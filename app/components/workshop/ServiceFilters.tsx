@@ -6,12 +6,13 @@ import { SearchIcon, XIcon, FilterIcon } from "@/app/components/Icons";
 
 interface ServiceFiltersProps {
   selectedCategory: string;
-  onSelectCategory: (category: WorkshopCategory) => void;
+  onSelectCategory: (category: string) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   sortBy: string;
   onSortChange: (sort: string) => void;
   totalResults: number;
+  categories?: string[];
 }
 
 export default function ServiceFilters({
@@ -22,7 +23,9 @@ export default function ServiceFilters({
   sortBy,
   onSortChange,
   totalResults,
+  categories,
 }: ServiceFiltersProps) {
+  const categoryList = categories && categories.length > 0 ? categories : (WORKSHOP_CATEGORIES as readonly string[]);
   return (
     <div className="w-full bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs mb-8">
       {/* Top Search Bar & Sort Row */}
@@ -82,8 +85,8 @@ export default function ServiceFilters({
           <span>Filter by Service Category</span>
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none no-scrollbar touch-pan-x">
-          {WORKSHOP_CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
+          {categoryList.map((cat) => {
+            const isSelected = selectedCategory.toLowerCase() === cat.toLowerCase();
             return (
               <button
                 key={cat}

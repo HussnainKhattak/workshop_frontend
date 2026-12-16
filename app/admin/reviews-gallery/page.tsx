@@ -13,6 +13,7 @@ import {
   AdminReview,
   AdminGalleryItem
 } from '../../components/admin/adminData';
+import AdminDeleteModal from '../../components/admin/AdminDeleteModal';
 
 export default function AdminReviewsGalleryPage() {
   const [activeTab, setActiveTab] = useState<'reviews' | 'gallery'>('reviews');
@@ -23,15 +24,50 @@ export default function AdminReviewsGalleryPage() {
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
   const [galleryForm, setGalleryForm] = useState({ title: '', category: 'Workshop Bay', imageUrl: '/images/workshop-1.jpg' });
 
+  // In-app Delete Confirmation Modal
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    type: 'review' | 'gallery';
+    id: string | null;
+    title: string;
+  }>({
+    isOpen: false,
+    type: 'review',
+    id: null,
+    title: '',
+  });
+
   const handleToggleReviewStatus = (id: string, current: 'Approved' | 'Pending' | 'Hidden') => {
     const next = current === 'Approved' ? 'Hidden' : 'Approved';
     setReviews(reviews.map(r => r.id === id ? { ...r, status: next } : r));
   };
 
-  const handleDeleteReview = (id: string) => {
-    if (confirm('Delete this customer review?')) {
-      setReviews(reviews.filter(r => r.id !== id));
+  const handlePromptDeleteReview = (rev: AdminReview) => {
+    setDeleteModal({
+      isOpen: true,
+      type: 'review',
+      id: rev.id,
+      title: `${rev.customerName} (${rev.serviceOrProduct})`,
+    });
+  };
+
+  const handlePromptDeleteGallery = (item: AdminGalleryItem) => {
+    setDeleteModal({
+      isOpen: true,
+      type: 'gallery',
+      id: item.id,
+      title: item.title,
+    });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteModal.id) return;
+    if (deleteModal.type === 'review') {
+      setReviews((prev) => prev.filter((r) => r.id !== deleteModal.id));
+    } else {
+      setGallery((prev) => prev.filter((g) => g.id !== deleteModal.id));
     }
+    setDeleteModal({ isOpen: false, type: 'review', id: null, title: '' });
   };
 
   const handleSaveGallery = (e: React.FormEvent) => {
@@ -50,12 +86,6 @@ export default function AdminReviewsGalleryPage() {
     ]);
     setIsGalleryModalOpen(false);
     setGalleryForm({ title: '', category: 'Workshop Bay', imageUrl: '/images/workshop-1.jpg' });
-  };
-
-  const handleDeleteGallery = (id: string) => {
-    if (confirm('Remove this photo from workshop gallery?')) {
-      setGallery(gallery.filter(g => g.id !== id));
-    }
   };
 
   return (
@@ -138,8 +168,8 @@ export default function AdminReviewsGalleryPage() {
                         {rev.status === 'Approved' ? 'Hide from site' : 'Approve & Publish'}
                       </button>
                       <button
-                        onClick={() => handleDeleteReview(rev.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600"
+                        onClick={() => handlePromptDeleteReview(rev)}
+                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
                         title="Delete"
                       >
                         <AdminTrashIcon className="w-4 h-4" />
@@ -169,8 +199,8 @@ export default function AdminReviewsGalleryPage() {
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end">
                   <button
-                    onClick={() => handleDeleteGallery(item.id)}
-                    className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                    onClick={() => handlePromptDeleteGallery(item)}
+                    className="text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
                   >
                     Remove Photo
                   </button>
@@ -248,6 +278,22 @@ export default function AdminReviewsGalleryPage() {
           </div>
         </div>
       )}
+
+      {/* In-App Delete Confirmation Modal */}
+      <AdminDeleteModal
+        isOpen={deleteModal.isOpen}
+        title={deleteModal.type === 'review' ? 'Delete Customer Review?' : 'Remove Gallery Photo?'}
+        message={
+          deleteModal.type === 'review'
+            ? 'Are you sure you want to delete this customer review? This action cannot be undone.'
+            : 'Are you sure you want to remove this photo from the workshop gallery? This action cannot be undone.'
+        }
+        itemName={deleteModal.title}
+        confirmLabel={deleteModal.type === 'review' ? 'Delete Review' : 'Remove Photo'}
+        cancelLabel="Cancel"
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteModal({ isOpen: false, type: 'review', id: null, title: '' })}
+      />
     </div>
   );
 }

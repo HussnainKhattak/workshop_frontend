@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   AdminEditIcon,
   AdminCheckIcon,
   AdminPlusIcon,
   AdminCloseIcon
 } from '../../components/admin/AdminIcons';
+import { fetchContactInfo, updateAdminContactInfo, ApiError } from '@/lib/api';
 
 interface BannerItem {
   id: string;
@@ -71,6 +72,33 @@ export default function AdminHomepagePage() {
   const [contactEditing, setContactEditing] = useState(false);
   const [contactErrors, setContactErrors] = useState<ContactErrors>({});
   const [contactSavedNotice, setContactSavedNotice] = useState(false);
+  const [contactSaving, setContactSaving] = useState(false);
+  const [contactErrorMessage, setContactErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchContactInfo()
+      .then((data) => {
+        if (!mounted || !data) return;
+        const loaded: ContactInfo = {
+          phone: data.phone || '',
+          whatsapp: data.whatsapp || '',
+          email: data.email || '',
+          address: data.address || '',
+          openingHours: data.openingHours || data.opening_hours || '',
+          closingHours: data.closingHours || data.closing_hours || '',
+          workingDays: data.workingDays || data.working_days || '',
+        };
+        setContact(loaded);
+        setContactDraft(loaded);
+      })
+      .catch((err) => {
+        console.error('Failed to load contact info:', err);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const validateContact = (data: ContactInfo): ContactErrors => {
     const errors: ContactErrors = {};
@@ -92,28 +120,69 @@ export default function AdminHomepagePage() {
   const handleContactEdit = () => {
     setContactDraft({ ...contact });
     setContactErrors({});
+    setContactErrorMessage(null);
     setContactEditing(true);
   };
 
   const handleContactCancel = () => {
     setContactDraft({ ...contact });
     setContactErrors({});
+    setContactErrorMessage(null);
     setContactEditing(false);
   };
 
-  const handleContactSave = (e: React.FormEvent) => {
+  const handleContactSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setContactErrorMessage(null);
     const errors = validateContact(contactDraft);
     if (Object.keys(errors).length > 0) {
       setContactErrors(errors);
       return;
     }
-    // Persist to state (backend integration via FastAPI will replace this)
-    setContact({ ...contactDraft });
-    setContactErrors({});
-    setContactEditing(false);
-    setContactSavedNotice(true);
-    setTimeout(() => setContactSavedNotice(false), 3000);
+
+    setContactSaving(true);
+    try {
+      const updated = await updateAdminContactInfo({
+        phone: contactDraft.phone,
+        whatsapp: contactDraft.whatsapp,
+        email: contactDraft.email,
+        address: contactDraft.address,
+        openingHours: contactDraft.openingHours,
+        closingHours: contactDraft.closingHours,
+        workingDays: contactDraft.workingDays,
+      });
+
+      const savedInfo: ContactInfo = {
+        phone: updated.phone || contactDraft.phone,
+        whatsapp: updated.whatsapp || contactDraft.whatsapp,
+        email: updated.email || contactDraft.email,
+        address: updated.address || contactDraft.address,
+        openingHours: updated.openingHours || updated.opening_hours || contactDraft.openingHours,
+        closingHours: updated.closingHours || updated.closing_hours || contactDraft.closingHours,
+        workingDays: updated.workingDays || updated.working_days || contactDraft.workingDays,
+      };
+
+      setContact(savedInfo);
+      setContactDraft(savedInfo);
+      setContactErrors({});
+      setContactEditing(false);
+      setContactSavedNotice(true);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('contact-updated'));
+      }
+      setTimeout(() => setContactSavedNotice(false), 4000);
+    } catch (err) {
+      console.error('Failed to update contact info:', err);
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+          ? err.message
+          : 'Unable to save contact settings. Please check your connection and try again.';
+      setContactErrorMessage(msg);
+    } finally {
+      setContactSaving(false);
+    }
   };
 
   const setDraftField = (field: keyof ContactInfo, value: string) => {
@@ -138,7 +207,7 @@ export default function AdminHomepagePage() {
         </div>
         {savedNotice && (
           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-            <AdminCheckIcon className="w-4 h-4" /> Changes saved to homepage preview
+            <AdminCheckIcon className="w-4 h-4" /> Changes saved successfully
           </span>
         )}
       </div>
@@ -314,29 +383,32 @@ export default function AdminHomepagePage() {
           <div>
             <h2 className="text-base font-bold text-slate-900">Contact Information</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Workshop contact details displayed on the public Contact page, footer, and contact sections.{' '}
-              <span className="text-amber-600 font-medium">
-                (Persistence will be handled via FastAPI when backend integration is ready.)
-              </span>
+              Workshop contact details displayed on the public Contact page, footer, and contact sections.
             </p>
           </div>
           <div className="flex items-center gap-2">
             {contactSavedNotice && (
               <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-                <AdminCheckIcon className="w-4 h-4" /> Saved
+                <AdminCheckIcon className="w-4 h-4" /> Changes saved successfully
               </span>
             )}
             {!contactEditing && (
               <button
                 type="button"
                 onClick={handleContactEdit}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
               >
                 <AdminEditIcon className="w-3.5 h-3.5" /> Edit
               </button>
             )}
           </div>
         </div>
+
+        {contactErrorMessage && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">
+            {contactErrorMessage}
+          </div>
+        )}
 
         {!contactEditing ? (
           /* ── Read-only view ── */
@@ -471,15 +543,27 @@ export default function AdminHomepagePage() {
               <button
                 type="button"
                 onClick={handleContactCancel}
-                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50"
+                disabled={contactSaving}
+                className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer disabled:opacity-50"
               >
                 <AdminCloseIcon className="w-4 h-4" /> Cancel
               </button>
               <button
                 type="submit"
-                className="flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800"
+                disabled={contactSaving}
+                className="flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer disabled:opacity-50"
               >
-                <AdminCheckIcon className="w-4 h-4" /> Save Changes
+                {contactSaving ? (
+                  <>
+                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <AdminCheckIcon className="w-4 h-4" />
+                    <span>Save Changes</span>
+                  </>
+                )}
               </button>
             </div>
           </form>

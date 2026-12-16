@@ -91,7 +91,7 @@ export default function AdminCustomersPage() {
                       <span className="block text-[11px] text-slate-400">Last: {cust.lastOrderDate}</span>
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap font-bold text-slate-900">
-                      ${cust.totalSpend.toFixed(2)}
+                      PKR {cust.totalSpend.toLocaleString()}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-right">
                       <button
@@ -134,7 +134,7 @@ export default function AdminCustomersPage() {
               <div className="grid grid-cols-2 gap-3 pt-2">
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-[11px] text-slate-400 uppercase font-semibold">Total Revenue</span>
-                  <p className="text-lg font-bold text-slate-900">${selectedCustomer.totalSpend.toFixed(2)}</p>
+                  <p className="text-lg font-bold text-slate-900">PKR {selectedCustomer.totalSpend.toLocaleString()}</p>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-[11px] text-slate-400 uppercase font-semibold">Completed Orders</span>

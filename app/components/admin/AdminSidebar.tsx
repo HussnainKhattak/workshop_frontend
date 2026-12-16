@@ -3,10 +3,10 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/app/context/AuthContext';
 import {
   AdminDashboardIcon,
   AdminPartsIcon,
-  AdminCategoryIcon,
   AdminInventoryIcon,
   AdminOrdersIcon,
   AdminCustomersIcon,
@@ -18,7 +18,8 @@ import {
   AdminMessagesIcon,
   AdminReportsIcon,
   AdminSeoIcon,
-  AdminCloseIcon
+  AdminCloseIcon,
+  AdminWrenchIcon
 } from './AdminIcons';
 
 interface NavItem {
@@ -31,11 +32,11 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { name: 'Dashboard', href: '/admin', icon: AdminDashboardIcon },
   { name: 'Spare Parts', href: '/admin/spare-parts', icon: AdminPartsIcon },
-  { name: 'Categories & Brands', href: '/admin/categories-brands', icon: AdminCategoryIcon },
   { name: 'Inventory', href: '/admin/inventory', icon: AdminInventoryIcon },
   { name: 'Orders', href: '/admin/orders', icon: AdminOrdersIcon },
   { name: 'Customers', href: '/admin/customers', icon: AdminCustomersIcon },
   { name: 'Services', href: '/admin/services', icon: AdminServicesIcon },
+  { name: 'Workshop Page', href: '/admin/workshops', icon: AdminWrenchIcon },
   { name: 'Inquiries & Quotes', href: '/admin/inquiries', icon: AdminInquiriesIcon },
   { name: 'Homepage Management', href: '/admin/homepage', icon: AdminHomepageIcon },
   { name: 'Reviews & Gallery', href: '/admin/reviews-gallery', icon: AdminReviewsIcon },
@@ -59,6 +60,7 @@ export default function AdminSidebar({
   onToggleCollapse
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
 
   const isLinkActive = (href: string) => {
     if (href === '/admin') {
@@ -87,12 +89,12 @@ export default function AdminSidebar({
         <div className="flex items-center justify-between h-16 px-5 border-b border-slate-200">
           <Link href="/admin" className="flex items-center gap-3 overflow-hidden">
             <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-slate-900 text-white font-bold shrink-0 shadow-xs">
-              AP
+              PPA
             </div>
             {!collapsed && (
               <div className="flex flex-col truncate">
-                <span className="font-bold text-slate-900 text-base leading-tight tracking-tight">AutoPro Admin</span>
-                <span className="text-xs text-slate-500 font-medium">Workshop Portal</span>
+                <span className="font-bold text-slate-900 text-base leading-tight tracking-tight">Panjtan Pak Auto</span>
+                <span className="text-xs text-slate-500 font-medium">Admin Portal</span>
               </div>
             )}
           </Link>
@@ -145,12 +147,16 @@ export default function AdminSidebar({
         <div className="p-3 border-t border-slate-200 bg-slate-50">
           <div className="flex items-center gap-3 px-2 py-2 rounded-lg">
             <div className="w-9 h-9 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-slate-700 font-semibold text-sm shrink-0">
-              AD
+              {user?.full_name ? user.full_name.substring(0, 2).toUpperCase() : 'AD'}
             </div>
             {!collapsed && (
               <div className="flex-1 truncate">
-                <p className="text-sm font-medium text-slate-900 truncate">Workshop Manager</p>
-                <p className="text-xs text-slate-500 truncate">admin@autopro.com</p>
+                <p className="text-sm font-medium text-slate-900 truncate">
+                  {user?.full_name || 'Workshop Manager'}
+                </p>
+                <p className="text-xs text-slate-500 truncate">
+                  {user?.email || 'admin@workshop.com'}
+                </p>
               </div>
             )}
           </div>

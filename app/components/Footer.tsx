@@ -1,8 +1,15 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { AutoProLogo, PhoneIcon, MailIcon, MapPinIcon, ShieldCheckIcon } from "./Icons";
+import { useContactInfo } from "../context/ContactContext";
 
 export default function Footer() {
+  const { contact } = useContactInfo();
+  const telHref = `tel:${contact.phone.replace(/[^\d+]/g, "")}`;
+  const mailHref = `mailto:${contact.email}`;
+
   const quickLinks = [
     { name: "Home", href: "/" },
     { name: "Cars", href: "#cars" },
@@ -33,7 +40,7 @@ export default function Footer() {
               <AutoProLogo className="w-9 h-9" />
               <div className="flex flex-col">
                 <span className="text-xl font-black tracking-tight text-white leading-none">
-                  AutoPro
+                  {contact.workshopName || "Panjtan Pak Auto"}
                 </span>
                 <span className="text-[9px] font-bold tracking-wider text-slate-400 uppercase mt-0.5">
                   Automotive Workshop
@@ -95,22 +102,22 @@ export default function Footer() {
             </h4>
             <div className="space-y-3 text-xs sm:text-sm text-slate-400">
               <a
-                href="tel:+923001234567"
+                href={telHref}
                 className="hover:text-white flex items-center gap-2 transition-colors"
               >
                 <PhoneIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span>+92 300 1234567</span>
+                <span>{contact.phone}</span>
               </a>
               <a
-                href="mailto:info@autopro.com"
+                href={mailHref}
                 className="hover:text-white flex items-center gap-2 transition-colors"
               >
                 <MailIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span>info@autopro.com</span>
+                <span>{contact.email}</span>
               </a>
               <div className="flex items-start gap-2">
                 <MapPinIcon className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
-                <span>123 Main Industrial Road</span>
+                <span>{contact.address}</span>
               </div>
             </div>
           </div>
@@ -119,7 +126,7 @@ export default function Footer() {
         {/* Sub-Footer Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>
-            &copy; 2026 AutoPro. All rights reserved.
+            &copy; 2026 {contact.workshopName || "Panjtan Pak Auto"}. All rights reserved.
           </div>
           <div className="flex items-center gap-4">
             <a href="#privacy" className="hover:text-slate-400 transition-colors">

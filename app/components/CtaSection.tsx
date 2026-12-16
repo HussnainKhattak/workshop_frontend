@@ -14,7 +14,7 @@ export default function CtaSection({ onBookServiceClick, onViewServicesClick }: 
             Ready to Service Your Car?
           </h2>
           <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
-            Book your next service appointment at AutoPro.
+            Book your next service appointment at Panjtan Pak Auto.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">

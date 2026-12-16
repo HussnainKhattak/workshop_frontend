@@ -8,6 +8,7 @@ import {
   AdminCheckIcon
 } from '../../components/admin/AdminIcons';
 import { INITIAL_COUPONS, AdminCoupon } from '../../components/admin/adminData';
+import AdminDeleteModal from '../../components/admin/AdminDeleteModal';
 
 export default function AdminCouponsPage() {
   const [coupons, setCoupons] = useState<AdminCoupon[]>(INITIAL_COUPONS);
@@ -22,15 +23,34 @@ export default function AdminCouponsPage() {
     status: 'Active'
   });
 
+  // In-app Delete Confirmation Modal
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    couponId: string | null;
+    couponCode: string;
+  }>({
+    isOpen: false,
+    couponId: null,
+    couponCode: '',
+  });
+
   const handleToggleStatus = (id: string, current: string) => {
     const next = current === 'Active' ? 'Disabled' : 'Active';
     setCoupons(coupons.map(c => c.id === id ? { ...c, status: next as any } : c));
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Delete this coupon code?')) {
-      setCoupons(coupons.filter(c => c.id !== id));
-    }
+  const handlePromptDelete = (coupon: AdminCoupon) => {
+    setDeleteModal({
+      isOpen: true,
+      couponId: coupon.id,
+      couponCode: coupon.code,
+    });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteModal.couponId) return;
+    setCoupons(coupons.filter(c => c.id !== deleteModal.couponId));
+    setDeleteModal({ isOpen: false, couponId: null, couponCode: '' });
   };
 
   const handleSaveCoupon = (e: React.FormEvent) => {
@@ -110,10 +130,10 @@ export default function AdminCouponsPage() {
                       {coupon.code}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap font-semibold text-slate-900">
-                      {coupon.discountType === 'Percentage' ? `${coupon.value}% OFF` : `$${coupon.value} OFF`}
+                      {coupon.discountType === 'Percentage' ? `${coupon.value}% OFF` : `PKR ${coupon.value.toLocaleString()} OFF`}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-slate-700">
-                      ${coupon.minSpend.toFixed(2)}
+                      PKR {coupon.minSpend.toLocaleString()}
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap">
                       <span className="font-semibold text-slate-900">{coupon.usageCount}</span>
@@ -136,8 +156,8 @@ export default function AdminCouponsPage() {
                     </td>
                     <td className="px-5 py-4 whitespace-nowrap text-right">
                       <button
-                        onClick={() => handleDelete(coupon.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50"
+                        onClick={() => handlePromptDelete(coupon)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 cursor-pointer"
                         title="Delete"
                       >
                         <AdminTrashIcon className="w-4 h-4" />
@@ -183,7 +203,7 @@ export default function AdminCouponsPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-hidden"
                   >
                     <option value="Percentage">Percentage (%)</option>
-                    <option value="Fixed">Fixed Amount ($)</option>
+                    <option value="Fixed">Fixed Amount (PKR)</option>
                   </select>
                 </div>
                 <div>
@@ -202,7 +222,7 @@ export default function AdminCouponsPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Min Spend ($)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Min Spend (PKR)</label>
                   <input
                     type="number"
                     value={formData.minSpend ?? ''}
@@ -252,6 +272,18 @@ export default function AdminCouponsPage() {
           </div>
         </div>
       )}
+
+      {/* In-App Delete Confirmation Modal */}
+      <AdminDeleteModal
+        isOpen={deleteModal.isOpen}
+        title="Delete Coupon Code?"
+        message="Are you sure you want to delete this coupon code? This action cannot be undone."
+        itemName={deleteModal.couponCode}
+        confirmLabel="Delete Coupon"
+        cancelLabel="Cancel"
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteModal({ isOpen: false, couponId: null, couponCode: '' })}
+      />
     </div>
   );
 }

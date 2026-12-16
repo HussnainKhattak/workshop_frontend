@@ -10,12 +10,12 @@ export default function FaqSection() {
     {
       question: "How do I book a vehicle service?",
       answer:
-        "You can book directly using the search bar at the top or by clicking the 'Book a Service' button. Select your car make, required service, and preferred time slot to schedule your appointment at AutoPro.",
+        "You can book directly using the search bar at the top or by clicking the 'Book a Service' button. Select your car make, required service, and preferred time slot to schedule your appointment at Panjtan Pak Auto.",
     },
     {
       question: "What happens during my first visit?",
       answer:
-        "When you arrive at AutoPro, our service advisor will greet you, review the requested service, and perform a complimentary multi-point vehicle inspection. You'll receive a clear explanation and cost estimate before any work begins.",
+        "When you arrive at Panjtan Pak Auto, our service advisor will greet you, review the requested service, and perform a complimentary multi-point vehicle inspection. You'll receive a clear explanation and cost estimate before any work begins.",
     },
     {
       question: "What vehicle brands are supported?",
@@ -30,12 +30,12 @@ export default function FaqSection() {
     {
       question: "How much does a typical service cost?",
       answer:
-        "Pricing is fixed and transparent for standard packages starting from Rs. 2,500. Detailed estimates and itemized approvals are provided before any extra repair begins.",
+        "Pricing is fixed and transparent for standard packages starting from PKR 2,500. Detailed estimates and itemized approvals are provided before any extra repair begins.",
     },
     {
-      question: "Does AutoPro provide service warranties?",
+      question: "Does Panjtan Pak Auto provide service warranties?",
       answer:
-        "Yes, AutoPro provides a service guarantee covering parts and labor on all completed repairs for a minimum of 30 days or 1,000 km.",
+        "Yes, Panjtan Pak Auto provides a service guarantee covering parts and labor on all completed repairs for a minimum of 30 days or 1,000 km.",
     },
   ];
 
