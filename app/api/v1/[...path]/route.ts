@@ -78,6 +78,8 @@ async function proxyRequest(req: NextRequest, segments: string[]): Promise<NextR
   }
 
   const upstreamHeaders = buildUpstreamHeaders(req);
+  // Request uncompressed upstream payloads so Node fetch does not expose decoded bodies with stale encoding headers
+  upstreamHeaders.set("accept-encoding", "identity");
 
   let upstreamResponse: Response;
   try {
@@ -125,6 +127,11 @@ async function proxyRequest(req: NextRequest, segments: string[]): Promise<NextR
 
     // Strip internal server headers that might expose backend implementation details
     if (lowerKey === "server" || lowerKey.startsWith("x-powered-by")) {
+      continue;
+    }
+
+    // Do not forward upstream content-encoding or content-length since fetch decodes compressed streams
+    if (lowerKey === "content-encoding" || lowerKey === "content-length") {
       continue;
     }
 
