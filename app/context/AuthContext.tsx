@@ -78,7 +78,9 @@ export const AuthContext = createContext<AuthContextType>({
 const AUTH_VERIFY_TIMEOUT_MS = 6000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(getStoredUser);
+  // Initialize to null on both server and client so initial hydration HTML matches SSR;
+  // cached storage state is restored post-hydration inside refreshUser() useEffect.
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [authModalMode, setAuthModalMode] = useState<"login" | "signup">("login");
@@ -414,8 +416,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return false;
   };
 
-  const isAuthenticated = Boolean((user || getStoredUser())?.is_active);
-  const isAdmin = Boolean((user || getStoredUser())?.is_active && (user || getStoredUser())?.role === "admin");
+  const isAuthenticated = Boolean(user?.is_active);
+  const isAdmin = Boolean(user?.is_active && user?.role === "admin");
 
   return (
     <AuthContext.Provider
