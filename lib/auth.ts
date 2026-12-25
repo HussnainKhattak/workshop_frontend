@@ -40,6 +40,7 @@ export function getAuthToken(): string | null {
         // Eagerly remove the stale entry so it doesn't linger
         try {
           sessionStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(TOKEN_KEY);
         } catch { /* ignore */ }
         return null;
       }
@@ -209,6 +210,16 @@ export function clearAuthSession(options?: { silent?: boolean }): void {
 export function notifyAuthChange(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("auth-updated"));
+  }
+}
+
+/**
+ * Dispatches an event notifying AuthContext that the session has expired/cleared
+ * after a failed token refresh, without re-triggering refreshUser() / /auth/me.
+ */
+export function notifyAuthExpired(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("auth-session-expired"));
   }
 }
 

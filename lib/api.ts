@@ -11,7 +11,7 @@
  * BACKEND_INTERNAL_URL — a server-only env var without NEXT_PUBLIC_ prefix.
  */
 
-import { clearAuthSession, getAuthToken } from "./auth";
+import { clearAuthSession, getAuthToken, notifyAuthExpired, setAuthSession } from "./auth";
 import { getBackendInternalUrl } from "./server-backend";
 
 /**
@@ -518,16 +518,26 @@ export async function executeTokenRefresh(): Promise<boolean> {
 
       if (!res.ok) {
         if (typeof window !== "undefined") {
-          clearAuthSession();
+          clearAuthSession({ silent: true });
+          notifyAuthExpired();
         }
         return false;
+      }
+
+      // Sync rotated access_token silently so retries use the fresh Bearer token alongside HttpOnly cookies
+      if (typeof window !== "undefined") {
+        const data = await res.json().catch(() => null);
+        if (data && typeof data.access_token === "string" && data.access_token) {
+          setAuthSession(data.access_token, undefined, { silent: true });
+        }
       }
 
       // Refresh successful — browser receives new HttpOnly cookies
       return true;
     } catch {
       if (typeof window !== "undefined") {
-        clearAuthSession();
+        clearAuthSession({ silent: true });
+        notifyAuthExpired();
       }
       return false;
     } finally {
@@ -573,7 +583,8 @@ async function apiFetch<T>(
       path.includes("/auth/login") ||
       path.includes("/auth/refresh") ||
       path.includes("/auth/otp") ||
-      path.includes("/auth/register");
+      path.includes("/auth/register") ||
+      path.includes("/auth/logout");
 
     // Automatically refresh on 401 and retry once
     if (res.status === 401 && !isRetry && !isAuthPath) {

@@ -120,7 +120,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Show cached non-sensitive user metadata immediately so UI is responsive
     const cached = getStoredUser();
+    const token = getAuthToken();
     if (myGen !== refreshGenRef.current) return;
+
+    // No cached user and no valid client token → guest immediately (prevents needless 401s on public pages)
+    if (!cached && !token) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
+
     if (cached) {
       setUser(cached);
       setIsLoading(false); // Unblock render instantly from cache
@@ -191,12 +200,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshUser();
 
     const handleAuthEvent = () => {
+      if (!getStoredUser() && !getAuthToken()) {
+        refreshGenRef.current += 1;
+        setUser(null);
+        setIsLoading(false);
+        return;
+      }
       refreshUser();
     };
 
+    const handleAuthExpired = () => {
+      refreshGenRef.current += 1;
+      setUser(null);
+      setIsLoading(false);
+    };
+
     window.addEventListener("auth-updated", handleAuthEvent);
+    window.addEventListener("auth-session-expired", handleAuthExpired);
     return () => {
       window.removeEventListener("auth-updated", handleAuthEvent);
+      window.removeEventListener("auth-session-expired", handleAuthExpired);
     };
   }, [refreshUser]);
 
