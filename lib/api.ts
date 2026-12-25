@@ -1475,7 +1475,7 @@ export async function fetchPublicServices(params?: {
   if (params?.placement !== undefined) q.set("placement", params.placement);
   q.set("published_only", "true");
   const queryStr = q.toString();
-  return apiFetch<ApiServiceListItem[]>(`/api/v1/services/${queryStr ? `?${queryStr}` : ""}`, {
+  return apiFetch<ApiServiceListItem[]>(`/api/v1/services${queryStr ? `?${queryStr}` : ""}`, {
     cache: "no-store",
   });
 }
@@ -1490,7 +1490,7 @@ export async function fetchAdminServices(params?: {
     q.set("placement", params.placement);
   }
   const queryStr = q.toString();
-  return apiFetch<ApiServiceListItem[]>(`/api/v1/services/?${queryStr}`, {
+  return apiFetch<ApiServiceListItem[]>(`/api/v1/services?${queryStr}`, {
     cache: "no-store",
   });
 }
@@ -1515,7 +1515,7 @@ export async function createServiceCategory(name: string): Promise<ApiServiceCat
 
 /** Admin create a new workshop service. */
 export async function createService(payload: ServiceCreatePayload): Promise<ApiServiceDetail> {
-  return apiFetch<ApiServiceDetail>("/api/v1/services/", {
+  return apiFetch<ApiServiceDetail>("/api/v1/services", {
     method: "POST",
     body: JSON.stringify(payload),
   });
